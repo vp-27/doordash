@@ -1,0 +1,6 @@
+.DS_Store
+**/.DS_Store
+README.md
+assets/products/**/large_*.jpg
+assets/products/**/large_*.jpeg
+assets/products/**/*.avif
