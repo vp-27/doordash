@@ -12,12 +12,24 @@
 <body>
   <main class="wrap">
     <nav class="scenarios" aria-label="Presentation views">
-      <div class="phase-choices" role="group" aria-label="Current and proposed phases">
-        <button type="button" data-stage="0">Current experience</button>
-        <button type="button" data-stage="1">Phase 1 <span>(short term)</span></button>
-        <button type="button" data-stage="2">Phase 2 <span>(long term)</span></button>
+      <div class="phase-nav" role="group" aria-label="Current experience and proposed phases">
+        <div class="phase-track">
+          <div class="phase-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
+          <input id="phase-slider" type="range" min="0" max="2" step="1" value="0" aria-label="Fulfillment phase" aria-valuetext="Current experience">
+        </div>
+        <div class="phase-choices">
+          <button type="button" data-stage="0" aria-pressed="true">Current experience</button>
+          <button type="button" data-stage="1" aria-pressed="false">Phase 1 <span>(short term)</span></button>
+          <button type="button" data-stage="2" aria-pressed="false">Phase 2 <span>(long term)</span></button>
+        </div>
       </div>
-      <button type="button" class="alternatives-button" data-stage="3">Compare alternatives</button>
+      <div class="alternatives-nav">
+        <button type="button" class="alternatives-button" data-stage="3" aria-expanded="false" aria-controls="alternative-choices">Compare alternatives</button>
+        <div class="alternative-choices" id="alternative-choices" role="group" aria-label="Strategy alternatives" hidden>
+          <button type="button" data-alternative="auto" aria-pressed="true">Auto-route</button>
+          <button type="button" data-alternative="warehouse" aria-pressed="false">Expand DashMart first</button>
+        </div>
+      </div>
     </nav>
 
     <header class="grocery-bar">

@@ -4,12 +4,12 @@ Open `index.html` in a browser to run the demo offline. For Vercel, import the p
 
 ## Run of show
 
-Allow about 75 seconds for the live demo within the team’s 10–15 minutes. Open the demo at its base URL. The same cart carries across the presentation views.
+Allow about 75 seconds for the live demo within the team’s 10–15 minutes. Open the demo at its base URL. Move through the current experience and the two phases with the slider. The same cart carries across the presentation views.
 
 1. **Current experience.** Type `bananas` and press Enter. Add the ShopRite banana bunch. Show the stockout risk in the cart and point out the nearby stores the customer could browse, including the existing DashMart.
 2. **Phase 1 (short term).** DoorDash proposes moving the bananas from ShopRite to Costco and shows the revised ETA. Approve the plan to show both stores in the cart.
 3. **Phase 2 (long term).** The pilot adds the same banana bunch to DashMart inventory. Approve the DashMart plan and use **Review checkout** to show the planned sources. **Place demo order** ends the simulation.
-4. **Compare alternatives.** Show the single set of results and the automatic Costco assignment. Select **Expand DashMart first** and explain the cost of committing to inventory and facilities before validating demand.
+4. **Compare alternatives.** Select **Auto-route** to show the automatic Costco assignment and discuss the loss of store choice and loyalty benefits. Then select **Expand DashMart first** to show the cost of committing to inventory and facilities before validating demand.
 
 In PowerPoint, keep the recommendation and trade-off visible on each slide. Hyperlink an **Open grocery demo** button on slide 13 to the deployed base URL. Put that URL in the notes on both slides. A direct link ending in `?stage=phase-2` opens the Phase 2 screen with a fresh cart. For the live walkthrough, use the same tab so the basket carries across phases.
 
@@ -19,7 +19,7 @@ In PowerPoint, keep the recommendation and trade-off visible on each slide. Hype
 
 Our first recommendation addresses the reliability and profitable growth issues on slide 3. DoorDash already offers search across merchants, lets customers add products from nearby stores before checkout, and matches grocery orders with an opted-in shopper. We propose having DoorDash evaluate the whole basket before dispatch. The system would prefer a viable one-store order, flag likely stockouts, and propose a nearby backup only if the expected benefit justifies the stop. In the demo, the shopper would pick up the same banana bunch at Costco and the remaining items at ShopRite. The customer sees the source and revised delivery estimate and can approve or keep the original store. Live rollout would depend on inventory freshness, matching pack sizes, and retailer eligibility. [DoorDash multi-store ordering](https://about.doordash.com/en-us/news/doordash-features-to-shop-and-save), [DoorDash grocery shopper matching](https://help.doordash.com/en-us/consumers/article/doordash-customer-grocery-orders)
 
-Start in dense delivery zones with participating retailers and compare performance with similar orders using the current flow. Measure complete-order rate, missing-item refunds, extra shopping and driving time, and contribution per order. Expand only where the reliability gain justifies the incremental fulfillment cost. An alternative is to assign the store and route automatically through one checkout. It saves a decision, but customers lose the ability to reject a longer route once it is assigned. Retaining approval protects the customer’s choice while giving DoorDash an opportunity to learn which plans customers accept.
+Start in dense delivery zones with participating retailers and compare performance with similar orders using the current flow. Measure complete-order rate, missing-item refunds, extra shopping and driving time, and contribution per order. Expand only where the reliability gain justifies the incremental fulfillment cost. An alternative is to assign the store and route automatically through one checkout. It saves a decision. Customers lose the ability to choose a preferred store, earn its loyalty rewards where eligible, or reject a longer route. Retaining approval protects the customer’s choice while giving DoorDash an opportunity to learn which plans customers accept.
 
 ### Slide 14 — Expand DashMart where the pilot supports it
 

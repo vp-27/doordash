@@ -22,12 +22,24 @@ const stages = [
   },
   {
     id: 'alternatives',
-    label: 'Alternatives',
-    title: 'Compare two other approaches',
-    description: 'Keep one checkout and assign the route automatically, or invest in DashMart first. Try both with the same grocery list.',
-    flow: [['Basket', 'Same items'], ['DoorDash', 'Sets the route'], ['Checkout', 'No route approval']],
+    label: 'Compare alternatives',
   },
 ];
+
+const alternatives = {
+  auto: {
+    title: 'Auto-route the basket',
+    benefit: 'DoorDash chooses the stores for the whole basket, so checkout has fewer decisions.',
+    risk: 'Customers lose their choice of store and may miss loyalty rewards or a preferred grocer. They also lose the chance to decline an extra stop or longer delivery estimate.',
+    flow: [['Basket', 'Same items'], ['DoorDash', 'Chooses stores'], ['Checkout', 'Automatic route']],
+  },
+  warehouse: {
+    title: 'Expand DashMart first',
+    benefit: 'DoorDash gains direct control over inventory and can fulfill more orders from one location.',
+    risk: 'DoorDash commits to facilities, staffing, and inventory before it knows which neighborhoods and products have sustained demand.',
+    flow: [['DashMart', 'Inventory first'], ['Basket', 'Single location'], ['DoorDash', 'Funds expansion']],
+  },
+};
 
 const items = [
   { id: 'bananas', name: 'Banana bunch', price: 189, size: '1 bunch', keywords: 'bananas produce fruit', storePhotos: { Costco: 'costco-bananas', DashMart: 'dashmart-bananas' } },
@@ -72,6 +84,7 @@ const itemById = Object.fromEntries(items.map(item => [item.id, item]));
 const defaultCart = { bread: 1, milk: 1 };
 const initialStage = new URLSearchParams(location.search).get('stage');
 let stage = Math.max(0, stages.findIndex(scenario => scenario.id === initialStage));
+let lastPhase = stage === 3 ? 0 : stage;
 let cart = { ...defaultCart };
 let decisions = {};
 let chosenStores = {};
@@ -81,6 +94,9 @@ let activeQuery = '';
 let searchTimer;
 
 const scenarioNav = document.querySelector('.scenarios');
+const phaseSlider = document.querySelector('#phase-slider');
+const compareButton = document.querySelector('.alternatives-button');
+const alternativeChoices = document.querySelector('#alternative-choices');
 const hero = document.querySelector('#hero');
 const products = document.querySelector('#products');
 const basket = document.querySelector('#basket');
@@ -132,28 +148,37 @@ function getPlan() {
 
 function renderScenario() {
   const scenario = stages[stage];
+  const comparing = stage === 3;
+  const view = comparing ? alternatives[alternative] : scenario;
+  phaseSlider.value = lastPhase;
+  phaseSlider.setAttribute('aria-valuetext', stages[lastPhase].label);
+  phaseSlider.parentElement.style.setProperty('--phase-progress', `${lastPhase * 50}%`);
+  scenarioNav.dataset.view = scenario.id;
+  compareButton.setAttribute('aria-expanded', String(comparing));
+  alternativeChoices.hidden = !comparing;
 
-  document.querySelectorAll('[data-stage]').forEach(button => {
+  scenarioNav.querySelectorAll('.phase-choices [data-stage]').forEach(button => {
     button.setAttribute('aria-pressed', String(Number(button.dataset.stage) === stage));
   });
-
-  const flow = stage === 3 && alternative === 'warehouse'
-    ? [['DashMart', 'Inventory first'], ['Basket', 'Single location'], ['DoorDash', 'Funds expansion']]
-    : scenario.flow;
+  alternativeChoices.querySelectorAll('[data-alternative]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.alternative === alternative));
+  });
 
   hero.dataset.phase = scenario.id;
   hero.innerHTML = `
     <div>
-      <h2 id="hero-title">${scenario.title}</h2>
-      <p>${scenario.description}</p>
+      <h2 id="hero-title">${view.title}</h2>
+      ${comparing ? `<dl class="alternative-tradeoffs">
+        <div><dt>Benefit</dt><dd>${view.benefit}</dd></div>
+        <div><dt>Risk</dt><dd>${view.risk}</dd></div>
+      </dl>` : `<p>${view.description}</p>`}
     </div>
     <div class="hero-visual">
       <div class="flow">
-        ${flow.map(([title, label]) => `<div class="flow-item"><small>${label}</small><strong>${title}</strong></div>`).join('<span class="flow-link" aria-hidden="true"></span>')}
+        ${view.flow.map(([title, label]) => `<div class="flow-item"><small>${label}</small><strong>${title}</strong></div>`).join('<span class="flow-link" aria-hidden="true"></span>')}
       </div>
     </div>
   `;
-  document.querySelector('#shop').dataset.stage = scenario.id;
 }
 
 function renderProduct(item, store, plan) {
@@ -224,9 +249,7 @@ function renderProducts() {
 }
 
 function renderComparison() {
-  if (stage === 0) {
-    comparison.replaceChildren();
-  } else if (stage === 1) {
+  if (stage === 1) {
     comparison.innerHTML = `<div class="comparison">
       <h3>When to add a stop</h3>
       <p>Pilot in dense zones. Check whether better fill rates and fewer refunds outweigh extra shopping time and driving costs.</p>
@@ -237,18 +260,7 @@ function renderComparison() {
       <p>Months 1–3: log missing items and extra delivery costs. Months 4–8: evaluate high-demand areas. Months 9–12: prioritize inventory and sites that meet reliability and profitability targets.</p>
     </div>`;
   } else {
-    comparison.innerHTML = `<div class="comparison">
-      <fieldset>
-        <legend>Strategy alternatives</legend>
-        <div class="choice-list">
-          <label class="choice"><input type="radio" name="alternative" value="auto" ${alternative === 'auto' ? 'checked' : ''}> Auto-route</label>
-          <label class="choice"><input type="radio" name="alternative" value="warehouse" ${alternative === 'warehouse' ? 'checked' : ''}> Expand DashMart first</label>
-        </div>
-      </fieldset>
-      <p id="alternative-tradeoff">${alternative === 'auto'
-        ? '<strong>Benefit:</strong> Simpler checkout. <strong>Risk:</strong> The customer can see the route but cannot decline the extra stop or its longer delivery estimate.'
-        : '<strong>Benefit:</strong> More direct control over inventory. <strong>Risk:</strong> DoorDash commits to facilities, staffing and inventory before repeat demand is established.'}</p>
-    </div>`;
+    comparison.replaceChildren();
   }
 }
 
@@ -355,12 +367,13 @@ function render() {
 
 function changeStage(next) {
   stage = next;
+  if (stage !== 3) lastPhase = stage;
   const url = new URL(location.href);
   if (stage === 0) url.searchParams.delete('stage');
   else url.searchParams.set('stage', stages[stage].id);
   if (location.protocol !== 'file:') history.replaceState(null, '', url);
   render();
-  announcer.textContent = stages[stage].label;
+  announcer.textContent = stage === 3 ? alternatives[alternative].title : stages[stage].label;
 }
 
 function renderCheckout(confirmed = false) {
@@ -416,9 +429,22 @@ document.querySelector('.sidebar').addEventListener('click', event => {
   clearSearch();
   renderProducts();
 });
+phaseSlider.addEventListener('input', () => changeStage(Number(phaseSlider.value)));
+phaseSlider.addEventListener('click', () => {
+  if (stage === 3) changeStage(Number(phaseSlider.value));
+});
 scenarioNav.addEventListener('click', event => {
-  const button = event.target.closest('[data-stage]');
-  if (button) changeStage(Number(button.dataset.stage));
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { stage: nextStage, alternative: nextAlternative } = button.dataset;
+  if (nextAlternative) {
+    alternative = nextAlternative;
+    render();
+    announcer.textContent = alternatives[alternative].title;
+  } else if (nextStage !== undefined) {
+    const next = Number(nextStage);
+    changeStage(stage === 3 && next === 3 ? lastPhase : next);
+  }
 });
 document.querySelector('#reset').addEventListener('click', () => {
   cart = { ...defaultCart };
@@ -429,12 +455,6 @@ document.querySelector('#reset').addEventListener('click', () => {
   clearSearch();
   changeStage(0);
   announcer.textContent = 'Demo reset to the current experience.';
-});
-comparison.addEventListener('change', event => {
-  if (event.target.name !== 'alternative') return;
-  alternative = event.target.value;
-  render();
-  comparison.querySelector('input:checked').focus();
 });
 checkout.addEventListener('change', event => {
   if (event.target.name === 'stockout') stockout = event.target.value;
