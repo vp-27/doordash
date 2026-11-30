@@ -23,12 +23,10 @@
           <button type="button" data-stage="2" aria-pressed="false">Phase 2 <span>(long term)</span></button>
         </div>
       </div>
-      <div class="alternatives-nav">
-        <button type="button" class="alternatives-button" data-stage="3" aria-expanded="false" aria-controls="alternative-choices">Compare alternatives</button>
-        <div class="alternative-choices" id="alternative-choices" role="group" aria-label="Strategy alternatives" hidden>
-          <button type="button" data-alternative="auto" aria-pressed="true">Auto-route</button>
-          <button type="button" data-alternative="warehouse" aria-pressed="false">Expand DashMart first</button>
-        </div>
+      <div class="alternatives-nav" role="group" aria-labelledby="alternatives-label">
+        <span id="alternatives-label">Compare alternatives</span>
+        <button type="button" data-alternative="auto" aria-pressed="false" aria-controls="hero">Auto-route</button>
+        <button type="button" data-alternative="warehouse" aria-pressed="false" aria-controls="hero">Expand DashMart first</button>
       </div>
     </nav>
 

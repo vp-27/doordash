@@ -27,7 +27,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 a { color: inherit; }
 .wrap { width: 100%; }
 
-.scenarios { display: grid; grid-template-columns: minmax(0, 580px) 268px; justify-content: center; align-items: center; gap: 8px 22px; padding: 10px 16px; border-bottom: 1px solid var(--paper-border); background: var(--paper) var(--paper-texture) repeat; }
+.scenarios { display: grid; grid-template-columns: minmax(0, 580px) auto; justify-content: center; align-items: center; gap: 8px clamp(12px, 2vw, 24px); padding: 10px 16px; border-bottom: 1px solid var(--paper-border); background: var(--paper) var(--paper-texture) repeat; }
 .phase-nav { min-width: 0; }
 .phase-track { --phase-color: var(--paper-red); position: relative; height: 25px; margin-inline: calc(100% / 6 - 10px); }
 .phase-track::before { position: absolute; inset: auto 10px; top: 11px; height: 3px; border-radius: 4px; background: linear-gradient(90deg, var(--phase-color) var(--phase-progress, 0%), #d5bdab var(--phase-progress, 0%)); content: ""; }
@@ -43,14 +43,10 @@ a { color: inherit; }
 .phase-choices button span { white-space: nowrap; font-size: .8em; font-weight: 600; }
 .scenarios button:hover { color: var(--paper-red); }
 .scenarios button[aria-pressed="true"] { color: var(--paper-red); }
-.alternatives-nav { display: grid; justify-items: start; gap: 5px; padding-left: 17px; border-left: 1px solid var(--paper-border); }
-.scenarios .alternatives-button { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--paper-border); border-radius: 5px; background: var(--paper-light); color: var(--paper-red); }
-.alternatives-button::after { width: 6px; height: 6px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; content: ""; transform: rotate(45deg); }
-.alternatives-button[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(225deg); }
-.alternative-choices:not([hidden]) { display: grid; grid-template-columns: auto 1fr; width: 100%; border: 1px solid var(--paper-border); border-radius: 5px; background: var(--paper-light); }
-.alternative-choices button { min-height: 30px; padding-inline: 7px; font-size: .83rem; }
-.alternative-choices button + button { border-left: 1px solid var(--paper-border); }
-.alternative-choices button[aria-pressed="true"] { background: var(--paper-tan); }
+.alternatives-nav { display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 4px; width: max-content; max-width: 100%; padding: 4px 5px 4px 12px; border: 1px solid var(--paper-border); border-radius: 999px; background: var(--paper-light); }
+#alternatives-label { padding-right: 6px; color: #5a473b; font-size: .82rem; font-weight: 750; line-height: 1.15; }
+.alternatives-nav button { min-height: 32px; padding-inline: 9px; border: 1px solid #e8dbcf; border-radius: 999px; background: #f7eee5; font-size: .81rem; line-height: 1.15; }
+.alternatives-nav button[aria-pressed="true"] { border-color: #c7977d; background: var(--paper-tan); }
 
 .grocery-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(16px, 2.8vw, 44px); padding: 12px clamp(12px, 2vw, 36px); border-bottom: 1px solid var(--border); }
 .wordmark img { display: block; width: clamp(125px, 15vw, 171px); height: auto; }
@@ -199,11 +195,13 @@ dialog .button { width: 100%; }
   .flow { justify-content: start; }
   .flow-item strong { white-space: normal; }
 }
-@media (max-width: 660px) {
+@media (max-width: 750px) {
   .scenarios { grid-template-columns: minmax(0, 1fr); padding: 7px 9px 8px; }
+  .alternatives-nav { justify-self: center; }
+}
+@media (max-width: 660px) {
   .scenarios button { min-height: 32px; padding-inline: 5px; font-size: .8rem; }
-  .alternatives-nav { justify-self: center; justify-items: center; width: min(100%, 254px); padding-left: 0; border-left: 0; }
-  .scenarios .alternatives-button { padding-inline: 10px; }
+  .alternatives-nav button { padding-inline: 7px; }
   .grocery-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 11px; padding: 8px 11px; }
   .search { grid-column: 1 / -1; grid-row: 2; }
   .cart-jump { grid-column: 2; grid-row: 1; }

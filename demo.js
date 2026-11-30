@@ -95,8 +95,6 @@ let searchTimer;
 
 const scenarioNav = document.querySelector('.scenarios');
 const phaseSlider = document.querySelector('#phase-slider');
-const compareButton = document.querySelector('.alternatives-button');
-const alternativeChoices = document.querySelector('#alternative-choices');
 const hero = document.querySelector('#hero');
 const products = document.querySelector('#products');
 const basket = document.querySelector('#basket');
@@ -154,14 +152,12 @@ function renderScenario() {
   phaseSlider.setAttribute('aria-valuetext', stages[lastPhase].label);
   phaseSlider.parentElement.style.setProperty('--phase-progress', `${lastPhase * 50}%`);
   scenarioNav.dataset.view = scenario.id;
-  compareButton.setAttribute('aria-expanded', String(comparing));
-  alternativeChoices.hidden = !comparing;
 
   scenarioNav.querySelectorAll('.phase-choices [data-stage]').forEach(button => {
     button.setAttribute('aria-pressed', String(Number(button.dataset.stage) === stage));
   });
-  alternativeChoices.querySelectorAll('[data-alternative]').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.alternative === alternative));
+  scenarioNav.querySelectorAll('[data-alternative]').forEach(button => {
+    button.setAttribute('aria-pressed', String(comparing && button.dataset.alternative === alternative));
   });
 
   hero.dataset.phase = scenario.id;
@@ -439,11 +435,9 @@ scenarioNav.addEventListener('click', event => {
   const { stage: nextStage, alternative: nextAlternative } = button.dataset;
   if (nextAlternative) {
     alternative = nextAlternative;
-    render();
-    announcer.textContent = alternatives[alternative].title;
+    changeStage(3);
   } else if (nextStage !== undefined) {
-    const next = Number(nextStage);
-    changeStage(stage === 3 && next === 3 ? lastPhase : next);
+    changeStage(Number(nextStage));
   }
 });
 document.querySelector('#reset').addEventListener('click', () => {
