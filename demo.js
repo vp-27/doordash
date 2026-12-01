@@ -3,22 +3,30 @@ const stages = [
     id: 'current',
     label: 'Current experience',
     title: 'You choose the stores',
-    description: 'Browse by store and add what you need. If ShopRite is running low on bananas, you can choose another store.',
-    flow: [['ShopRite', 'Starting store'], ['Bananas', 'Stockout risk'], ['Customer', 'Finds a backup']],
+    summary: [
+      ['Shopping', 'Customers choose where to buy their items.'],
+      ['Stockout risk', 'Low stock can mean a substitution or a partial refund.'],
+    ],
   },
   {
     id: 'phase-1',
     label: 'Phase 1 (short term)',
     title: 'Plan the whole basket',
-    description: 'Start with one store. When an item is at risk, DoorDash proposes a nearby backup before checkout if the extra stop makes economic sense.',
-    flow: [['Connect stores', 'Check availability'], ['Plan the basket', 'Ask for approval'], ['Coordinate delivery', 'Check added cost']],
+    steps: [
+      ['Check inventory', 'Flag low-stock items.'],
+      ['Propose a backup', 'Find the same item nearby.'],
+      ['Get approval', 'Add the stop if the cost fits.'],
+    ],
   },
   {
     id: 'phase-2',
     label: 'Phase 2 (long term)',
     title: 'Stock what keeps running out',
-    description: 'Use recurring stockouts, neighborhood demand and delivery costs from the pilot to decide what DashMart should stock and where expansion could pay off.',
-    flow: [['Identify gaps', 'Months 1–3'], ['Evaluate sites', 'Months 4–8'], ['Guide expansion', 'Months 9–12']],
+    steps: [
+      ['Identify gaps', 'Track recurring stockouts and cost.', 'Months 1–3'],
+      ['Evaluate sites', 'Check demand and site costs.', 'Months 4–8'],
+      ['Guide expansion', 'Stock recurring gaps at DashMart.', 'Months 9–12'],
+    ],
   },
   {
     id: 'alternatives',
@@ -29,15 +37,17 @@ const stages = [
 const alternatives = {
   auto: {
     title: 'Auto-route the basket',
-    benefit: 'DoorDash chooses the stores for the whole basket, so checkout has fewer decisions.',
-    risk: 'Customers lose their choice of store and may miss loyalty rewards or a preferred grocer. They also lose the chance to decline an extra stop or longer delivery estimate.',
-    flow: [['Basket', 'Same items'], ['DoorDash', 'Chooses stores'], ['Checkout', 'Automatic route']],
+    summary: [
+      ['Benefit', 'DoorDash assigns the stores, so checkout has fewer decisions.'],
+      ['Risk', 'Customers can lose store choice, loyalty rewards, and approval of extra stops.'],
+    ],
   },
   warehouse: {
     title: 'Expand DashMart first',
-    benefit: 'DoorDash gains direct control over inventory and can fulfill more orders from one location.',
-    risk: 'DoorDash commits to facilities, staffing, and inventory before it knows which neighborhoods and products have sustained demand.',
-    flow: [['DashMart', 'Inventory first'], ['Basket', 'Single location'], ['DoorDash', 'Funds expansion']],
+    summary: [
+      ['Benefit', 'DashMart gives DoorDash more control over inventory and fulfillment.'],
+      ['Risk', 'Leases, staffing, and inventory costs come before proof of repeat demand.'],
+    ],
   },
 };
 
@@ -81,34 +91,67 @@ const stores = {
 };
 const storeNames = Object.keys(stores);
 const itemById = Object.fromEntries(items.map(item => [item.id, item]));
-const defaultCart = { bread: 1, milk: 1 };
-const initialStage = new URLSearchParams(location.search).get('stage');
+const defaultCart = { bread: 1, milk: 1, bananas: 1 };
+const pageParams = new URLSearchParams(location.search);
+const initialStage = pageParams.get('stage');
 let stage = Math.max(0, stages.findIndex(scenario => scenario.id === initialStage));
 let lastPhase = stage === 3 ? 0 : stage;
-let cart = { ...defaultCart };
-let decisions = {};
-let chosenStores = {};
-let alternative = 'auto';
-let stockout = 'refund';
+let sharedDraft = createDraft(defaultCart);
+const viewDrafts = new Map();
+let alternative = stage === 3 && pageParams.get('alternative') === 'warehouse' ? 'warehouse' : 'auto';
 let activeQuery = '';
 let searchTimer;
+let orderTimer;
 
 const scenarioNav = document.querySelector('.scenarios');
 const phaseSlider = document.querySelector('#phase-slider');
+const storefront = document.querySelector('#storefront');
+const storeNav = document.querySelector('#store-nav');
 const hero = document.querySelector('#hero');
 const products = document.querySelector('#products');
 const basket = document.querySelector('#basket');
 const search = document.querySelector('#search');
-const comparison = document.querySelector('#comparison');
-const checkout = document.querySelector('#checkout');
 const announcer = document.querySelector('#announcer');
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const formatPrice = cents => money.format(cents / 100);
-const delivery = 299;
 const storeLogo = store => `<img src="./assets/stores/${store.toLowerCase()}.webp" class="store-logo" alt="" width="43" height="43">`;
+
+storefront.toggleAttribute('data-capture', pageParams.get('capture') === '1');
+
+function createDraft(contents = {}) {
+  return { cart: { ...contents }, decisions: {}, chosenStores: {}, autoStores: {}, placed: false };
+}
+
+function viewKey() {
+  return stage === 3 ? `alternatives:${alternative}` : stages[stage].id;
+}
+
+function getDraft() {
+  return viewDrafts.get(viewKey()) ?? sharedDraft;
+}
 
 function defaultStore(item) {
   return storeNames.find(store => stores[store].stock.includes(item));
+}
+
+function automaticCandidates(item) {
+  return storeNames.filter(store => stores[store].stock.includes(item) && (item !== 'bananas' || store !== 'ShopRite'));
+}
+
+function assignAutomaticStores({ cart, autoStores }) {
+  const inCart = items.filter(item => cart[item.id]);
+  const used = new Set(inCart.map(item => autoStores[item.id]).filter(Boolean));
+  // Assign the items with the fewest choices first to leave room for a mix of stores.
+  const unassigned = inCart.filter(item => !autoStores[item.id])
+    .map(item => ({ id: item.id, candidates: automaticCandidates(item.id) }))
+    .sort((a, b) => a.candidates.length - b.candidates.length);
+  for (const { id, candidates } of unassigned) {
+    const unused = candidates.filter(store => !used.has(store));
+    const choices = unused.length ? unused : candidates;
+    const store = choices[Math.floor(Math.random() * choices.length)];
+    autoStores[id] = store;
+    used.add(store);
+  }
 }
 
 function deliveryEstimate(sources) {
@@ -117,31 +160,35 @@ function deliveryEstimate(sources) {
   return sources.size === 3 ? '40–50 min' : '45–55 min';
 }
 
-function selectedStore(item) {
+function selectedStore(item, chosenStores) {
   const store = chosenStores[item];
   const pilot = stage === 2 && store === 'DashMart' && item === 'bananas';
   return pilot || stores[store]?.stock.includes(item) ? store : defaultStore(item);
 }
 
 function getPlan() {
+  const draft = getDraft();
+  const { cart, decisions, chosenStores, autoStores } = draft;
   const id = stages[stage].id;
   const decision = decisions[id];
   const automatic = stage === 3 && alternative === 'auto';
   const warehouseFirst = stage === 3 && !automatic;
   const requested = Boolean(cart.bananas);
   const backup = stage === 2 ? 'DashMart' : 'Costco';
-  const storeFor = warehouseFirst ? () => 'DashMart' : automatic ? defaultStore : selectedStore;
+  if (automatic) assignAutomaticStores(draft);
+  const storeFor = warehouseFirst ? () => 'DashMart'
+    : automatic ? item => autoStores[item] ?? automaticCandidates(item)[0]
+      : item => selectedStore(item, chosenStores);
   const originalStore = storeFor('bananas');
   const atRisk = requested && originalStore === 'ShopRite' && !automatic;
   const pending = atRisk && (stage === 1 || stage === 2) && !decision;
-  const rerouted = requested && (automatic || (atRisk && decision === 'backup'));
-  const source = rerouted ? backup : atRisk ? '' : originalStore;
+  const approved = atRisk && decision === 'backup';
+  const source = approved ? backup : atRisk ? '' : originalStore;
   const sources = new Set(items.filter(item => cart[item.id] && item.id !== 'bananas').map(item => storeFor(item.id)));
-  const addsStop = pending && sources.size > 0 && !sources.has(backup);
   const proposedEta = deliveryEstimate(new Set([...sources, backup]));
   if (requested && source) sources.add(source);
   const eta = deliveryEstimate(sources);
-  return { backup, requested, pending, source, sources, eta, proposedEta, warehouseFirst, automatic, addsStop, rerouted, atRisk, originalStore, storeFor };
+  return { backup, pending, approved, source, eta, proposedEta, warehouseFirst, automatic, originalStore, storeFor };
 }
 
 function renderScenario() {
@@ -160,42 +207,42 @@ function renderScenario() {
     button.setAttribute('aria-pressed', String(comparing && button.dataset.alternative === alternative));
   });
 
-  hero.dataset.phase = scenario.id;
+  const details = view.steps
+    ? `<ol class="view-steps" aria-label="Phase steps">
+      ${view.steps.map(([title, detail, timing]) => `<li>
+        ${timing ? `<span class="step-timing">${timing}</span>` : ''}
+        <strong>${title}</strong><span>${detail}</span>
+      </li>`).join('')}
+    </ol>`
+    : `<dl class="view-facts">
+      ${view.summary.map(([label, detail]) => `<div><dt>${label}</dt><dd>${detail}</dd></div>`).join('')}
+    </dl>`;
   hero.innerHTML = `
-    <div>
-      <h2 id="hero-title">${view.title}</h2>
-      ${comparing ? `<dl class="alternative-tradeoffs">
-        <div><dt>Benefit</dt><dd>${view.benefit}</dd></div>
-        <div><dt>Risk</dt><dd>${view.risk}</dd></div>
-      </dl>` : `<p>${view.description}</p>`}
-    </div>
-    <div class="hero-visual">
-      <div class="flow">
-        ${view.flow.map(([title, label]) => `<div class="flow-item"><small>${label}</small><strong>${title}</strong></div>`).join('<span class="flow-link" aria-hidden="true"></span>')}
-      </div>
-    </div>
+    <h2 id="hero-title" class="view-badge">${view.title}</h2>
+    ${details}
   `;
 }
 
 function renderProduct(item, store, plan) {
-  const quantity = cart[item.id] || 0;
+  const quantity = getDraft().cart[item.id] || 0;
   const bananaBunch = item.id === 'bananas';
   const isRisk = bananaBunch && store === 'ShopRite';
   const selectedStore = bananaBunch ? plan.source || plan.originalStore : plan.storeFor(item.id);
   const selected = quantity > 0 && selectedStore === store;
-  const stockLabel = isRisk ? 'Low stock' : plan.automatic && bananaBunch ? 'Auto-assigned to Costco' : 'In stock';
+  const stockLabel = isRisk ? 'Low stock' : plan.automatic && selected ? `Assigned to ${store}` : 'In stock';
   const photo = item.storePhotos?.[store] || item.photo || `shoprite-${item.id}`;
   const itemAttributes = `data-item="${item.id}" data-store="${store}"`;
+  const addLabel = plan.automatic ? `Add ${item.name} to cart` : `Add ${item.name} from ${store}`;
   return `
     <article class="product">
       <div class="product-photo">
         <img src="./assets/products/${item.bucket || item.id}/${photo}-cutout.webp" alt="">
         ${!quantity || selected ? `<div class="quantity">
-          ${selected ? `<button type="button" data-action="remove" ${itemAttributes} aria-label="Remove one ${item.name}">−</button><span>${quantity}</span>` : ''}
-          <button type="button" data-action="add" ${itemAttributes} aria-label="Add ${item.name} from ${store}" ${quantity >= 9 ? 'disabled' : ''}>+</button>
+          ${selected ? `<button type="button" data-action="remove" ${itemAttributes} aria-label="Remove one ${item.name}" ${orderTimer ? 'disabled' : ''}>−</button><span>${quantity}</span>` : ''}
+          <button type="button" data-action="add" ${itemAttributes} aria-label="${addLabel}" ${quantity >= 9 || orderTimer ? 'disabled' : ''}>+</button>
         </div>` : `
           <button type="button" class="source-button" data-action="select-source" ${itemAttributes}
-            aria-label="Choose ${store} for ${item.name}">Choose</button>`}
+            aria-label="Choose ${store} for ${item.name}" ${orderTimer ? 'disabled' : ''}>Choose</button>`}
       </div>
       <div class="product-info">
         <div class="product-price">${formatPrice(item.price)}</div>
@@ -227,7 +274,7 @@ function renderProducts() {
     const combined = query ? matchingItems : defaultItems;
     products.innerHTML = combined.length ? `<section class="shelf" aria-label="Automatic grocery results">
       <div class="shelf-heading"><div><h3>Grocery results</h3><p>DoorDash assigns each item to a store</p></div></div>
-      <div class="products">${combined.map(item => renderProduct(item, item.id === 'bananas' ? 'Costco' : plan.storeFor(item.id), plan)).join('')}</div>
+      <div class="products">${combined.map(item => renderProduct(item, plan.storeFor(item.id), plan)).join('')}</div>
     </section>` : empty;
     return;
   }
@@ -235,7 +282,8 @@ function renderProducts() {
     products.innerHTML = renderShelf('DashMart', 'Warehouse-first assortment · 25–35 min', query ? matchingItems : defaultItems, plan) || empty;
     return;
   }
-  products.innerHTML = storeNames.map(store => {
+  const shelfOrder = stage === 2 ? ['DashMart', ...storeNames.filter(store => store !== 'DashMart')] : storeNames;
+  products.innerHTML = shelfOrder.map(store => {
     const { featured, stock, label } = stores[store];
     const listed = query ? stock : featured;
     const pilot = stage === 2 && store === 'DashMart';
@@ -244,23 +292,8 @@ function renderProducts() {
   }).join('') || empty;
 }
 
-function renderComparison() {
-  if (stage === 1) {
-    comparison.innerHTML = `<div class="comparison">
-      <h3>When to add a stop</h3>
-      <p>Pilot in dense zones. Check whether better fill rates and fewer refunds outweigh extra shopping time and driving costs.</p>
-    </div>`;
-  } else if (stage === 2) {
-    comparison.innerHTML = `<div class="comparison">
-      <h3>How the pilot guides expansion</h3>
-      <p>Months 1–3: log missing items and extra delivery costs. Months 4–8: evaluate high-demand areas. Months 9–12: prioritize inventory and sites that meet reliability and profitability targets.</p>
-    </div>`;
-  } else {
-    comparison.replaceChildren();
-  }
-}
-
 function getBasket(plan) {
+  const { cart } = getDraft();
   const rows = items.filter(item => cart[item.id]).map(item => {
     const available = item.id !== 'bananas' || Boolean(plan.source);
     const store = item.id === 'bananas'
@@ -270,132 +303,106 @@ function getBasket(plan) {
   });
   const quantity = rows.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = rows.reduce((sum, item) => sum + (item.available ? item.price * item.quantity : 0), 0);
-  return { rows, quantity, subtotal };
+  const requestedSubtotal = rows.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  return { rows, quantity, subtotal, requestedSubtotal };
 }
 
-function renderRows(rows, plan, editable = false) {
+function renderRows(rows, plan) {
   return rows.map(item => {
     const proposed = plan.pending && item.id === 'bananas';
+    const shortTermBackup = stage === 1 && item.id === 'bananas' && (proposed || plan.approved);
+    const pilotStock = stage === 2 && item.id === 'bananas' && (proposed || item.store === 'DashMart');
     const store = name => `<span class="line-store">${storeLogo(name)}${name}</span>`;
     return `
       <li class="line-item" ${proposed ? 'data-proposed' : ''}>
         <div class="line-details">
+          ${shortTermBackup ? `<strong class="cart-plan-title">${proposed ? 'Proactive backup plan' : 'Backup approved'}</strong>` : ''}
           <span>${item.quantity} × ${item.name}</span>
           <small class="line-sources">${store(item.store)}
             ${proposed ? `<span class="sr-only">proposed move to</span><span class="source-arrow" aria-hidden="true">→</span>${store(plan.backup)}` : ''}
           </small>
+          ${shortTermBackup && proposed ? '<p class="cart-plan-detail">Dense-zone example · Within cost limit</p>' : ''}
+          ${pilotStock ? '<span class="cart-badge pilot-badge">Stocked from pilot data</span>' : ''}
+          ${!item.available && !proposed ? '<span class="cart-badge stock-badge">Low stock · substitution or refund possible</span>' : ''}
         </div>
         <div class="line-controls">
-          ${item.available || proposed
-            ? `<b>${formatPrice(item.price * item.quantity)}</b>`
-            : '<b data-risk>Low stock</b>'}
-          ${editable ? `<button type="button" class="cart-remove" data-action="remove" data-item="${item.id}" aria-label="Remove one ${item.name}">−</button>` : ''}
+          <b>${formatPrice(item.price * item.quantity)}</b>
+          <button type="button" class="cart-remove" data-action="remove" data-item="${item.id}" aria-label="Remove one ${item.name}" ${orderTimer ? 'disabled' : ''}>−</button>
         </div>
       </li>`;
   }).join('');
 }
 
-function routeMessage(plan) {
-  if (plan.warehouseFirst) return {
-    tone: 'good', title: 'Fulfilled entirely by DashMart',
-    body: 'This example assumes a fully stocked location opened before any basket pilot.',
-  };
-  if (!plan.requested) return {
-    tone: 'good', title: plan.sources.size > 1 ? 'Multi-store basket' : 'Your shopping plan',
-    body: 'Add the banana bunch to compare what happens when ShopRite runs low.',
-  };
-  if (plan.pending) return {
-    tone: 'suggestion', title: plan.addsStop ? `Add a ${plan.backup} stop?` : `Get bananas from ${plan.backup}?`,
-    body: stage === 2
-      ? 'This pilot location stocks bananas based on recurring stockouts. Approve DashMart as the source for bananas.'
-      : 'ShopRite may run out. Costco has the same bunch. Approve Costco as the source before checkout.',
-  };
-  if (plan.rerouted) return {
-    tone: stage === 3 ? 'warn' : 'good',
-    title: stage === 3 ? 'Assigned automatically' : `Bananas from ${plan.backup}`,
-    body: stage === 3
-      ? `DoorDash chose Costco for the bananas and will match a shopper.${plan.sources.size > 1 ? ' The plan includes multiple stops.' : ''}`
-      : `You approved ${plan.backup} as the source. The rest of the basket keeps its selected stores.`,
-  };
-  if (!plan.atRisk) return {
-    tone: 'good', title: `Bananas from ${plan.source}`,
-    body: 'The banana bunch is available at your selected store.',
-  };
-  return {
-    tone: 'warn', title: 'Bananas may be unavailable',
-    body: 'Keep your substitution preference for ShopRite. You can also skip the item if it runs out.',
-  };
-}
-
 function renderBasket() {
+  const { placed } = getDraft();
   const plan = getPlan();
-  const { rows, quantity, subtotal } = getBasket(plan);
-  const message = routeMessage(plan);
+  const { rows, quantity, subtotal, requestedSubtotal } = getBasket(plan);
   document.querySelector('#cart-count').textContent = quantity;
-  const sourceCount = plan.sources.size || 1;
-  const proposed = plan.pending ? (plan.addsStop ? 'Extra stop proposed' : 'Store change proposed') : `${sourceCount} ${sourceCount === 1 ? 'store' : 'stores'}`;
-  const eta = plan.pending ? `${plan.proposedEta} if approved` : plan.eta;
-  const estimatedSubtotal = subtotal + (plan.pending ? cart.bananas * itemById.bananas.price : 0);
+  const { pending } = plan;
+  const eta = pending ? `${plan.proposedEta} if approved` : plan.eta;
+  const heading = `<div class="basket-head"><h2 id="basket-title">Your cart</h2>${quantity ? `<span>${eta}</span>` : ''}</div>`;
+  if (!quantity) {
+    basket.innerHTML = heading + (placed ? `
+      <div class="order-confirmation">
+        <span class="order-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg></span>
+        <strong>Order placed</strong>
+      </div>` : '<p class="basket-note">Your cart is empty.</p>');
+    return;
+  }
   basket.innerHTML = `
-    <div class="basket-head"><h2 id="basket-title">Your cart</h2><span>${quantity} ${quantity === 1 ? 'item' : 'items'}</span></div>
-    ${quantity ? `<div class="basket-meta"><span>${proposed}</span><strong>${eta}</strong></div>` : ''}
-    <ul class="line-items">${rows.length ? renderRows(rows, plan, true) : '<li class="line-item">Add groceries to start your basket.</li>'}</ul>
-    <div class="route" data-tone="${message.tone}">
-      <h3>${message.title}</h3><p>${message.body}</p>
-      ${plan.atRisk && !plan.pending && (stage === 1 || stage === 2)
-        ? '<button type="button" class="text-button" data-action="change-plan">Change plan</button>'
-        : ''}
-    </div>
-    <div class="basket-total"><span>${plan.pending ? 'Items subtotal if approved' : 'Estimated items subtotal'}</span><strong>${formatPrice(estimatedSubtotal)}</strong></div>
+    ${heading}
+    <ul class="line-items">${renderRows(rows, plan)}</ul>
+    ${!pending && !plan.source
+      ? `<p class="basket-note">${subtotal ? `Subtotal without bananas ${formatPrice(subtotal)}` : 'Choose another store to order the bananas.'}</p>`
+      : ''}
+    <div class="basket-total"><span>Items subtotal</span><strong>${formatPrice(requestedSubtotal)}</strong></div>
     <div class="basket-actions">
-      ${plan.pending
+      ${pending
         ? '<button type="button" class="button secondary" data-action="decline">Keep ShopRite</button><button type="button" class="button" data-action="approve">Approve plan</button>'
-        : `<button type="button" class="button" data-action="checkout" ${subtotal ? '' : 'disabled'}>Review checkout</button>`}
+        : `<button type="button" class="button order-button" data-action="place-order" ${orderTimer || !subtotal ? 'disabled' : ''} ${orderTimer ? 'aria-busy="true"' : ''}>
+            ${orderTimer ? '<span class="spinner order-spinner" aria-hidden="true"></span>Placing order…' : 'Place order'}
+          </button>`}
     </div>`;
 }
 
 function render() {
   renderScenario();
   renderProducts();
-  renderComparison();
   renderBasket();
 }
 
 function changeStage(next) {
+  if (orderTimer) {
+    phaseSlider.value = lastPhase;
+    return;
+  }
   stage = next;
   if (stage !== 3) lastPhase = stage;
+  else if (alternative === 'auto') getDraft().autoStores = {};
   const url = new URL(location.href);
   if (stage === 0) url.searchParams.delete('stage');
   else url.searchParams.set('stage', stages[stage].id);
+  if (stage === 3 && alternative === 'warehouse') url.searchParams.set('alternative', 'warehouse');
+  else url.searchParams.delete('alternative');
   if (location.protocol !== 'file:') history.replaceState(null, '', url);
   render();
   announcer.textContent = stage === 3 ? alternatives[alternative].title : stages[stage].label;
 }
 
-function renderCheckout(confirmed = false) {
+function placeOrder() {
   const plan = getPlan();
-  const { rows, subtotal } = getBasket(plan);
-  const unresolved = plan.requested && !plan.source;
-  checkout.innerHTML = `
-    <header><h2 id="checkout-title">${confirmed ? 'Demo order confirmed' : 'Review demo order'}</h2>
-      <button type="button" class="close" data-action="close" aria-label="Close checkout" autofocus>×</button>
-    </header>
-    <p>${confirmed ? 'This was a classroom simulation.' : 'Estimated delivery ' + plan.eta + '. This is a simulated order.'}</p>
-    <ul class="line-items">
-      ${renderRows(rows, plan)}
-      <li class="line-item"><span>Illustrative delivery fee</span><b>${formatPrice(delivery)}</b></li>
-    </ul>
-    ${unresolved && !confirmed ? `
-      <div class="route" data-tone="warn"><h3>If bananas run out at ShopRite</h3>
-        <fieldset class="choice-list">
-          <legend class="sr-only">Substitution preference</legend>
-          <label class="choice"><input type="radio" name="stockout" value="refund" ${stockout === 'refund' ? 'checked' : ''}> Refund item</label>
-          <label class="choice"><input type="radio" name="stockout" value="contact" ${stockout === 'contact' ? 'checked' : ''}> Contact me</label>
-        </fieldset>
-      </div>` : ''}
-    ${unresolved && confirmed ? `<p>Banana stockout preference: ${stockout === 'refund' ? 'refund item' : 'contact me'}.</p>` : ''}
-    <div class="basket-total"><span>Estimated demo total</span><strong>${formatPrice(subtotal + delivery)}</strong></div>
-    <button type="button" class="button" data-action="${confirmed ? 'close' : 'confirm'}">${confirmed ? 'Done' : 'Place demo order'}</button>`;
+  if (plan.pending || !getBasket(plan).subtotal) return;
+  const orderedView = viewKey();
+  orderTimer = setTimeout(() => {
+    orderTimer = undefined;
+    // Clear this view's cart while the other views keep the shared demo basket.
+    viewDrafts.set(orderedView, { ...createDraft(), placed: true });
+    render();
+    announcer.textContent = 'Order placed. Your cart is empty.';
+  }, 650);
+  render();
+  basket.focus({ preventScroll: true });
+  announcer.textContent = 'Placing order.';
 }
 
 document.querySelector('.search').addEventListener('submit', event => {
@@ -420,7 +427,7 @@ function clearSearch() {
   search.value = '';
 }
 
-document.querySelector('.sidebar').addEventListener('click', event => {
+storeNav.addEventListener('click', event => {
   if (!event.target.closest('[data-show-groceries]')) return;
   clearSearch();
   renderProducts();
@@ -431,7 +438,7 @@ phaseSlider.addEventListener('click', () => {
 });
 scenarioNav.addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || orderTimer) return;
   const { stage: nextStage, alternative: nextAlternative } = button.dataset;
   if (nextAlternative) {
     alternative = nextAlternative;
@@ -441,49 +448,42 @@ scenarioNav.addEventListener('click', event => {
   }
 });
 document.querySelector('#reset').addEventListener('click', () => {
-  cart = { ...defaultCart };
-  decisions = {};
-  chosenStores = {};
+  clearTimeout(orderTimer);
+  orderTimer = undefined;
+  sharedDraft = createDraft(defaultCart);
+  viewDrafts.clear();
   alternative = 'auto';
-  stockout = 'refund';
   clearSearch();
   changeStage(0);
   announcer.textContent = 'Demo reset to the current experience.';
 });
-checkout.addEventListener('change', event => {
-  if (event.target.name === 'stockout') stockout = event.target.value;
-});
-
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
-  if (!button) return;
+  if (!button || orderTimer) return;
   const { action, item, store } = button.dataset;
-  const id = stages[stage].id;
-  if (action === 'checkout') {
-    renderCheckout();
-    checkout.showModal();
-    return;
-  }
-  if (action === 'confirm') {
-    renderCheckout(true);
-    checkout.querySelector('[data-action="close"]').focus();
-    return;
-  }
-  if (action === 'close') {
-    checkout.close();
+  if (action === 'place-order') {
+    placeOrder();
     return;
   }
 
+  const draft = getDraft();
+  const { cart, chosenStores, autoStores } = draft;
   if (action === 'add' || action === 'remove') {
     const inCart = basket.contains(button);
-    if (stage !== 3 && action === 'add' && !cart[item]) chosenStores[item] = store;
+    if (action === 'add') {
+      draft.placed = false;
+      if (stage !== 3 && !cart[item]) chosenStores[item] = store;
+    }
     cart[item] = (cart[item] || 0) + (action === 'add' ? 1 : -1);
     if (cart[item] === 0) {
       delete chosenStores[item];
-      if (item === 'bananas') decisions = {};
+      delete autoStores[item];
+      if (item === 'bananas') draft.decisions = {};
     }
-    announcer.textContent = `${itemById[item].name}, ${cart[item]} in cart.`;
     render();
+    const automatic = stage === 3 && alternative === 'auto';
+    const assignedStore = automatic ? autoStores[item] : undefined;
+    announcer.textContent = `${itemById[item].name}, ${cart[item]} in cart.${assignedStore ? ` Assigned to ${assignedStore}.` : ''}`;
     if (inCart) {
       const remaining = basket.querySelector(`[data-action="remove"][data-item="${item}"]`)
         || basket.querySelector('[data-action="remove"]')
@@ -491,7 +491,8 @@ document.addEventListener('click', event => {
       remaining.focus({ preventScroll: true });
       return;
     }
-    const card = `[data-item="${item}"][data-store="${store}"]`;
+    const cardStore = automatic ? assignedStore ?? automaticCandidates(item)[0] : store;
+    const card = `[data-item="${item}"][data-store="${cardStore}"]`;
     const active = products.querySelector(`[data-action="${action}"]${card}:enabled`);
     const fallback = action === 'add' ? 'remove' : 'add';
     (active || products.querySelector(`[data-action="${fallback}"]${card}:enabled`))?.focus({ preventScroll: true });
@@ -500,18 +501,20 @@ document.addEventListener('click', event => {
 
   if (action === 'select-source') {
     chosenStores[item] = store;
-    if (item === 'bananas') decisions = {};
+    if (item === 'bananas') draft.decisions = {};
     announcer.textContent = `${store} selected for ${itemById[item].name}.`;
     render();
     products.querySelector(`[data-action="remove"][data-item="${item}"][data-store="${store}"]`)?.focus({ preventScroll: true });
     return;
   }
-  decisions[id] = { approve: 'backup', decline: 'primary', 'change-plan': '' }[action];
-  announcer.textContent = routeMessage(getPlan()).title;
-  render();
-  const selector = action === 'change-plan' ? '[data-action="approve"]'
-    : '[data-action="checkout"]:enabled';
-  (document.querySelector(selector) || basket.querySelector('[data-action="change-plan"]'))?.focus();
+  if (action === 'approve' || action === 'decline') {
+    const plan = getPlan();
+    if (!plan.pending) return;
+    draft.decisions[stages[stage].id] = action === 'approve' ? 'backup' : 'primary';
+    announcer.textContent = action === 'approve' ? `Bananas moved to ${plan.backup}.` : 'Kept ShopRite.';
+    render();
+    (basket.querySelector('[data-action="place-order"]:enabled') || basket).focus({ preventScroll: true });
+  }
 });
 
 render();

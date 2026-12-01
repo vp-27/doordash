@@ -5,30 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="An interactive classroom prototype comparing four approaches to grocery fulfillment.">
-  <title>DoorDash Grocery</title>
+  <title>Doordash</title>
+  <link rel="icon" type="image/webp" href="./assets/doordash-icon-logo.webp">
   <link rel="stylesheet" href="./styles.css">
   <script src="./demo.js" defer></script>
 </head>
 <body>
   <main class="wrap">
-    <nav class="scenarios" aria-label="Presentation views">
-      <div class="phase-nav" role="group" aria-label="Current experience and proposed phases">
-        <div class="phase-track">
-          <div class="phase-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
-          <input id="phase-slider" type="range" min="0" max="2" step="1" value="0" aria-label="Fulfillment phase" aria-valuetext="Current experience">
+    <div class="presentation-bar">
+      <nav class="scenarios" aria-label="Presentation views">
+        <div class="phase-nav" role="group" aria-label="Current experience and proposed phases">
+          <div class="phase-track">
+            <div class="phase-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
+            <input id="phase-slider" type="range" min="0" max="2" step="1" value="0" aria-label="Fulfillment phase" aria-valuetext="Current experience">
+          </div>
+          <div class="phase-choices">
+            <button type="button" data-stage="0" aria-pressed="true">Current experience</button>
+            <button type="button" data-stage="1" aria-pressed="false">Phase 1 <span>(short term)</span></button>
+            <button type="button" data-stage="2" aria-pressed="false">Phase 2 <span>(long term)</span></button>
+          </div>
         </div>
-        <div class="phase-choices">
-          <button type="button" data-stage="0" aria-pressed="true">Current experience</button>
-          <button type="button" data-stage="1" aria-pressed="false">Phase 1 <span>(short term)</span></button>
-          <button type="button" data-stage="2" aria-pressed="false">Phase 2 <span>(long term)</span></button>
+        <div class="alternatives-nav" role="group" aria-labelledby="alternatives-label">
+          <span id="alternatives-label">Compare alternatives</span>
+          <button type="button" data-alternative="auto" aria-pressed="false" aria-controls="hero">Auto-route</button>
+          <button type="button" data-alternative="warehouse" aria-pressed="false" aria-controls="hero">Expand DashMart first</button>
         </div>
-      </div>
-      <div class="alternatives-nav" role="group" aria-labelledby="alternatives-label">
-        <span id="alternatives-label">Compare alternatives</span>
-        <button type="button" data-alternative="auto" aria-pressed="false" aria-controls="hero">Auto-route</button>
-        <button type="button" data-alternative="warehouse" aria-pressed="false" aria-controls="hero">Expand DashMart first</button>
-      </div>
-    </nav>
+      </nav>
+      <section id="hero" class="view-summary" aria-labelledby="hero-title"></section>
+    </div>
 
     <header class="grocery-bar">
       <h1 class="wordmark"><img src="./assets/doordash-logo.webp" width="256" height="35" alt="DoorDash"></h1>
@@ -44,67 +48,66 @@
           <circle cx="8.5" cy="18.5" r="1.3"/><circle cx="17.2" cy="18.5" r="1.3"/>
         </svg>
         <span class="sr-only">Items in cart</span>
-        <span id="cart-count">2</span>
+        <span id="cart-count">3</span>
       </a>
     </header>
 
-    <div class="storefront">
-      <nav class="sidebar" aria-label="Storefront">
-        <button type="button" class="sidebar-item" data-show-groceries>
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m2.5 10.6 9.5-8 9.5 8M5 9v11.2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M9.2 21.2v-6a2.8 2.8 0 0 1 5.6 0v6"/>
-          </svg>
-          Home
-        </button>
-        <button type="button" class="sidebar-item" data-show-groceries aria-current="page">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5.6 4.1 3 4.6c-.4 7.5 4 14.2 10.6 14.9 4.5.5 8-2.8 8.1-7.1l-2.1-1.3c-2.1 2.8-6.1 4.4-9.2 2.7-2.6-1.4-4-4.6-4.8-9.7Z M8.2 9.4c2.4 2 5.8 1.3 7.5-.8.8-.9 1.4-2.1 1.8-3.2l2 .7c.2 1.6 0 3-.3 4.1"/>
-          </svg>
-          Grocery
-        </button>
-        <span class="sidebar-item">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 8V6a4 4 0 0 1 8 0v2M7 8h10a1.5 1.5 0 0 1 1.5 1.3l1.6 10.2a1.4 1.4 0 0 1-1.4 1.5H5.3a1.4 1.4 0 0 1-1.4-1.5L5.5 9.3A1.5 1.5 0 0 1 7 8Zm2.5 4a2.5 2.5 0 0 0 5 0"/>
-          </svg>
-          Retail
-        </span>
-        <span class="sidebar-item">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12.7 9h8.8l-1.3 11h-6.1L12.7 9Zm4.5 0 .7-5H22M2 10h9M3 10V8a4 4 0 0 1 7.8-1M3.2 13h7.2M4 13l1 6h4l.9-3"/>
-          </svg>
-          Convenience
-        </span>
-        <span class="sidebar-item">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="13.5" cy="8.5" r="5.5"/>
-            <path d="m17.5 12.5 4 5M3 12h3M2 16h6M2 20h10"/>
-          </svg>
-          Browse All
-        </span>
-        <span class="sidebar-item sidebar-account">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3"/>
-            <path d="M5.3 18a7.2 7.2 0 0 1 13.4 0"/>
-          </svg>
-          Sign up or Login
-        </span>
+    <div class="storefront" id="storefront">
+      <aside class="sidebar" aria-label="Demo sidebar">
+        <nav class="store-nav" id="store-nav" aria-label="Storefront">
+          <button type="button" class="sidebar-item" data-show-groceries>
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m2.5 10.6 9.5-8 9.5 8M5 9v11.2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M9.2 21.2v-6a2.8 2.8 0 0 1 5.6 0v6"/>
+            </svg>
+            Home
+          </button>
+          <button type="button" class="sidebar-item" data-show-groceries aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5.6 4.1 3 4.6c-.4 7.5 4 14.2 10.6 14.9 4.5.5 8-2.8 8.1-7.1l-2.1-1.3c-2.1 2.8-6.1 4.4-9.2 2.7-2.6-1.4-4-4.6-4.8-9.7Z M8.2 9.4c2.4 2 5.8 1.3 7.5-.8.8-.9 1.4-2.1 1.8-3.2l2 .7c.2 1.6 0 3-.3 4.1"/>
+            </svg>
+            Grocery
+          </button>
+          <span class="sidebar-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 8V6a4 4 0 0 1 8 0v2M7 8h10a1.5 1.5 0 0 1 1.5 1.3l1.6 10.2a1.4 1.4 0 0 1-1.4 1.5H5.3a1.4 1.4 0 0 1-1.4-1.5L5.5 9.3A1.5 1.5 0 0 1 7 8Zm2.5 4a2.5 2.5 0 0 0 5 0"/>
+            </svg>
+            Retail
+          </span>
+          <span class="sidebar-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12.7 9h8.8l-1.3 11h-6.1L12.7 9Zm4.5 0 .7-5H22M2 10h9M3 10V8a4 4 0 0 1 7.8-1M3.2 13h7.2M4 13l1 6h4l.9-3"/>
+            </svg>
+            Convenience
+          </span>
+          <span class="sidebar-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="13.5" cy="8.5" r="5.5"/>
+              <path d="m17.5 12.5 4 5M3 12h3M2 16h6M2 20h10"/>
+            </svg>
+            Browse All
+          </span>
+          <span class="sidebar-item sidebar-account">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3"/>
+              <path d="M5.3 18a7.2 7.2 0 0 1 13.4 0"/>
+            </svg>
+            Sign up or Login
+          </span>
+        </nav>
         <button type="button" class="text-button reset" id="reset">Reset demo</button>
-      </nav>
+      </aside>
       <div class="store-content">
-        <section id="hero" class="hero" aria-labelledby="hero-title"></section>
         <div class="shopping-layout">
           <div class="shop" id="shop">
             <div id="products"></div>
-            <div id="comparison"></div>
           </div>
-          <section class="basket" id="basket" aria-labelledby="basket-title"></section>
+          <section class="basket" id="basket" aria-labelledby="basket-title" tabindex="-1"></section>
         </div>
       </div>
     </div>
-    <footer>Illustrative inventory, prices and delivery estimates.</footer>
+    <footer>Illustrative inventory, prices, and delivery estimates. Orders are simulated.</footer>
   </main>
 
-  <dialog id="checkout" aria-labelledby="checkout-title"></dialog>
   <div class="sr-only" id="announcer" role="status"></div>
 </body>
 </html>
